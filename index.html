@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MCC/MNC Lookup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f8fafc;
+      color: #1e293b;
+      padding: 24px;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 560px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: #0f172a;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    h1 svg {
+      flex-shrink: 0;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 480px) {
+      .form-row { grid-template-columns: 1fr; }
+    }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+
+    label {
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: #475569;
+      letter-spacing: 0.01em;
+    }
+
+    select {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 100%;
+      padding: 10px 36px 10px 12px;
+      font-family: inherit;
+      font-size: 0.875rem;
+      color: #1e293b;
+      background-color: #fff;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%2364748b' viewBox='0 0 16 16'%3E%3Cpath d='M4.47 5.97a.75.75 0 0 1 1.06 0L8 8.44l2.47-2.47a.75.75 0 1 1 1.06 1.06l-3 3a.75.75 0 0 1-1.06 0l-3-3a.75.75 0 0 1 0-1.06z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    select:hover { border-color: #cbd5e1; }
+    select:focus {
+      outline: none;
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59,130,246,.15);
+    }
+
+    .result-card {
+      background: #fff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+
+    .result-card:has(.kv) {
+      border-color: #3b82f6;
+    }
+
+    .result-placeholder {
+      padding: 24px;
+      text-align: center;
+      color: #94a3b8;
+      font-size: 0.875rem;
+    }
+
+    .kv {
+      display: grid;
+      grid-template-columns: auto 1fr;
+    }
+
+    .kv .k, .kv .v {
+      padding: 12px 16px;
+      font-size: 0.875rem;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .kv .k {
+      font-weight: 500;
+      color: #64748b;
+      background: #f8fafc;
+      white-space: nowrap;
+    }
+
+    .kv .v {
+      font-weight: 500;
+      color: #0f172a;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kv .k:nth-last-child(-n+2),
+    .kv .v:nth-last-child(-n+2) {
+      border-bottom: none;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 10px 2px 6px;
+      border-radius: 9999px;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      background: #f1f5f9;
+      color: #334155;
+    }
+
+    .badge .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .badge .dot.Black   { background: #1e293b; }
+    .badge .dot.Green   { background: #22c55e; }
+    .badge .dot.Red     { background: #ef4444; }
+    .badge .dot.Blue    { background: #3b82f6; }
+    .badge .dot.Yellow  { background: #eab308; }
+    .badge .dot.Cyan    { background: #06b6d4; }
+
+    .not-supported {
+      color: #dc2626;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="7" y1="4" x2="7" y2="20"/></svg>
+      MCC / MNC Lookup
+    </h1>
+
+    <div class="form-row">
+      <div class="field">
+        <label for="profile">SIM Profile</label>
+        <select id="profile"></select>
+      </div>
+      <div class="field">
+        <label for="country">Country of Deployment</label>
+        <select id="country"></select>
+      </div>
+    </div>
+
+    <div class="result-card" id="result">
+      <div class="result-placeholder">Select a SIM profile and country to look up MCC/MNC codes.</div>
+    </div>
+  </div>
+
+  <script>
+      // Example data structure (replace with your real mapping)
+      const data = {
+        Black: {
+  // MCC 234 / MNC 10
+  AR: { countryName: "Argentina", mcc: "234", mnc: "10" },
+  AM: { countryName: "Armenia", mcc: "234", mnc: "10" },
+  AW: { countryName: "Aruba", mcc: "234", mnc: "10" },
+  AU: { countryName: "Australia", mcc: "234", mnc: "10" },
+  BS: { countryName: "Bahamas", mcc: "234", mnc: "10" },
+  BE: { countryName: "Belgium", mcc: "234", mnc: "10" },
+  BZ: { countryName: "Belize", mcc: "234", mnc: "10" },
+  BT: { countryName: "Bhutan", mcc: "234", mnc: "10" },
+  BO: { countryName: "Bolivia", mcc: "234", mnc: "10" },
+  BA: { countryName: "Bosnia and Herzegovina", mcc: "234", mnc: "10" },
+  BW: { countryName: "Botswana", mcc: "234", mnc: "10" },
+  BR: { countryName: "Brazil", mcc: "234", mnc: "10" },
+  BN: { countryName: "Brunei Darussalam", mcc: "234", mnc: "10" },
+  BG: { countryName: "Bulgaria", mcc: "234", mnc: "10" },
+  BF: { countryName: "Burkina Faso", mcc: "234", mnc: "10" },
+  BI: { countryName: "Burundi", mcc: "234", mnc: "10" },
+  CA: { countryName: "Canada", mcc: "234", mnc: "10" },
+  CV: { countryName: "Cape Verde", mcc: "234", mnc: "10" },
+  KY: { countryName: "Cayman Islands", mcc: "234", mnc: "10" },
+  CL: { countryName: "Chile", mcc: "234", mnc: "10" },
+  CN: { countryName: "China", mcc: "234", mnc: "10" },
+  CO: { countryName: "Colombia", mcc: "234", mnc: "10" },
+  CR: { countryName: "Costa Rica", mcc: "234", mnc: "10" },
+  CI: { countryName: "Cote d'Ivoire", mcc: "234", mnc: "10" },
+  CU: { countryName: "Cuba", mcc: "234", mnc: "10" },
+  CD: { countryName: "Democratic Republic of the Congo", mcc: "234", mnc: "10" },
+  DM: { countryName: "Dominica", mcc: "234", mnc: "10" },
+  DO: { countryName: "Dominican Republic", mcc: "234", mnc: "10" },
+  EC: { countryName: "Ecuador", mcc: "234", mnc: "10" },
+  SV: { countryName: "El Salvador", mcc: "234", mnc: "10" },
+  FO: { countryName: "Faroe Islands", mcc: "234", mnc: "10" },
+  FJ: { countryName: "Fiji", mcc: "234", mnc: "10" },
+  FR: { countryName: "France", mcc: "234", mnc: "10" },
+  GF: { countryName: "French Guiana", mcc: "234", mnc: "10" },
+  GA: { countryName: "Gabon", mcc: "234", mnc: "10" },
+  GH: { countryName: "Ghana", mcc: "234", mnc: "10" },
+  GI: { countryName: "Gibraltar", mcc: "234", mnc: "10" },
+  GL: { countryName: "Greenland", mcc: "234", mnc: "10" },
+  GD: { countryName: "Grenada", mcc: "234", mnc: "10" },
+  GP: { countryName: "Guadeloupe", mcc: "234", mnc: "10" },
+  GT: { countryName: "Guatemala", mcc: "234", mnc: "10" },
+  GW: { countryName: "Guinea-Bissau", mcc: "234", mnc: "10" },
+  HN: { countryName: "Honduras", mcc: "234", mnc: "10" },
+  ID: { countryName: "Indonesia", mcc: "234", mnc: "10" },
+  JM: { countryName: "Jamaica", mcc: "234", mnc: "10" },
+  JP: { countryName: "Japan", mcc: "234", mnc: "10" },
+  JE: { countryName: "Jersey", mcc: "234", mnc: "10" },
+  KE: { countryName: "Kenya", mcc: "234", mnc: "10" },
+  KR: { countryName: "Korea, Republic of", mcc: "234", mnc: "10" },
+  XK: { countryName: "Kosovo", mcc: "234", mnc: "10" },
+  KW: { countryName: "Kuwait", mcc: "234", mnc: "10" },
+  LB: { countryName: "Lebanon", mcc: "234", mnc: "10" },
+  LR: { countryName: "Liberia", mcc: "234", mnc: "10" },
+  LI: { countryName: "Liechtenstein", mcc: "234", mnc: "10" },
+  LU: { countryName: "Luxembourg", mcc: "234", mnc: "10" },
+  MK: { countryName: "Macedonia", mcc: "234", mnc: "10" },
+  MG: { countryName: "Madagascar", mcc: "234", mnc: "10" },
+  MW: { countryName: "Malawi", mcc: "234", mnc: "10" },
+  MR: { countryName: "Mauritania", mcc: "234", mnc: "10" },
+  MU: { countryName: "Mauritius", mcc: "234", mnc: "10" },
+  MX: { countryName: "Mexico", mcc: "234", mnc: "10" },
+  MD: { countryName: "Moldova", mcc: "234", mnc: "10" },
+  MN: { countryName: "Mongolia", mcc: "234", mnc: "10" },
+  ME: { countryName: "Montenegro", mcc: "234", mnc: "10" },
+  MS: { countryName: "Montserrat", mcc: "234", mnc: "10" },
+  MA: { countryName: "Morocco", mcc: "234", mnc: "10" },
+  NA: { countryName: "Namibia", mcc: "234", mnc: "10" },
+  NP: { countryName: "Nepal", mcc: "234", mnc: "10" },
+  NI: { countryName: "Nicaragua", mcc: "234", mnc: "10" },
+  NG: { countryName: "Nigeria", mcc: "234", mnc: "10" },
+  NO: { countryName: "Norway", mcc: "234", mnc: "10" },
+  OM: { countryName: "Oman", mcc: "234", mnc: "10" },
+  PK: { countryName: "Pakistan", mcc: "234", mnc: "10" },
+  PA: { countryName: "Panama", mcc: "234", mnc: "10" },
+  PG: { countryName: "Papua New Guinea", mcc: "234", mnc: "10" },
+  PY: { countryName: "Paraguay", mcc: "234", mnc: "10" },
+  PE: { countryName: "Peru", mcc: "234", mnc: "10" },
+  PH: { countryName: "Philippines", mcc: "234", mnc: "10" },
+  PL: { countryName: "Poland", mcc: "234", mnc: "10" },
+  PT: { countryName: "Portugal", mcc: "234", mnc: "10" },
+  RO: { countryName: "Romania", mcc: "234", mnc: "10" },
+  RW: { countryName: "Rwanda", mcc: "234", mnc: "10" },
+  KN: { countryName: "Saint Kitts and Nevis", mcc: "234", mnc: "10" },
+  LC: { countryName: "Saint Lucia", mcc: "234", mnc: "10" },
+  WS: { countryName: "Samoa", mcc: "234", mnc: "10" },
+  SA: { countryName: "Saudi Arabia", mcc: "234", mnc: "10" },
+  SN: { countryName: "Senegal", mcc: "234", mnc: "10" },
+  SC: { countryName: "Seychelles", mcc: "234", mnc: "10" },
+  XX: { countryName: "Ship/Plane", mcc: "234", mnc: "10" },
+  SL: { countryName: "Sierra Leone", mcc: "234", mnc: "10" },
+  SK: { countryName: "Slovakia", mcc: "234", mnc: "10" },
+  ES: { countryName: "Spain", mcc: "234", mnc: "10" },
+  LK: { countryName: "Sri Lanka", mcc: "234", mnc: "10" },
+  VC: { countryName: "St. Vincent and the Grenadines", mcc: "234", mnc: "10" },
+  SE: { countryName: "Sweden", mcc: "234", mnc: "10" },
+  CH: { countryName: "Switzerland", mcc: "234", mnc: "10" },
+  TJ: { countryName: "Tajikistan", mcc: "234", mnc: "10" },
+  TZ: { countryName: "Tanzania", mcc: "234", mnc: "10" },
+  TO: { countryName: "Tonga", mcc: "234", mnc: "10" },
+  TT: { countryName: "Trinidad and Tobago", mcc: "234", mnc: "10" },
+  TN: { countryName: "Tunisia", mcc: "234", mnc: "10" },
+  TC: { countryName: "Turks and Caicos Islands", mcc: "234", mnc: "10" },
+  UG: { countryName: "Uganda", mcc: "234", mnc: "10" },
+  AE: { countryName: "United Arab Emirates", mcc: "234", mnc: "10" },
+  US: { countryName: "United States", mcc: "234", mnc: "10" },
+  UY: { countryName: "Uruguay", mcc: "234", mnc: "10" },
+  VU: { countryName: "Vanuatu", mcc: "234", mnc: "10" },
+  VE: { countryName: "Venezuela", mcc: "234", mnc: "10" },
+  VN: { countryName: "Vietnam", mcc: "234", mnc: "10" },
+  ZM: { countryName: "Zambia", mcc: "234", mnc: "10" },
+  ZW: { countryName: "Zimbabwe", mcc: "234", mnc: "10" },
+
+  // MCC 240 / MNC 07
+  AL: { countryName: "Albania", mcc: "240", mnc: "07" },
+  AT: { countryName: "Austria", mcc: "240", mnc: "07" },
+  AZ: { countryName: "Azerbaijan", mcc: "240", mnc: "07" },
+  BH: { countryName: "Bahrain", mcc: "240", mnc: "07" },
+  BD: { countryName: "Bangladesh", mcc: "240", mnc: "07" },
+  BB: { countryName: "Barbados", mcc: "240", mnc: "07" },
+  BY: { countryName: "Belarus", mcc: "240", mnc: "07" },
+  BJ: { countryName: "Benin", mcc: "240", mnc: "07" },
+  BM: { countryName: "Bermuda", mcc: "240", mnc: "07" },
+  BQ: { countryName: "Bonaire", mcc: "240", mnc: "07" },
+  VG: { countryName: "British Virgin Islands", mcc: "240", mnc: "07" },
+  BN: { countryName: "Brunei", mcc: "240", mnc: "07" },
+  KH: { countryName: "Cambodia", mcc: "240", mnc: "07" },
+  CM: { countryName: "Cameroon", mcc: "240", mnc: "07" },
+  CF: { countryName: "Central African Republic", mcc: "240", mnc: "07" },
+  TD: { countryName: "Chad", mcc: "240", mnc: "07" },
+  HR: { countryName: "Croatia", mcc: "240", mnc: "07" },
+  CW: { countryName: "Curacao", mcc: "240", mnc: "07" },
+  CY: { countryName: "Cyprus", mcc: "240", mnc: "07" },
+  CZ: { countryName: "Czech Republic", mcc: "240", mnc: "07" },
+  DK: { countryName: "Denmark", mcc: "240", mnc: "07" },
+  EG: { countryName: "Egypt", mcc: "240", mnc: "07" },
+  GQ: { countryName: "Equatorial Guinea", mcc: "240", mnc: "07" },
+  EE: { countryName: "Estonia", mcc: "240", mnc: "07" },
+  ET: { countryName: "Ethiopia", mcc: "240", mnc: "07" },
+  FI: { countryName: "Finland", mcc: "240", mnc: "07" },
+  PF: { countryName: "French Polynesia", mcc: "240", mnc: "07" },
+  FWI: { countryName: "French West Indies", mcc: "240", mnc: "07" },
+  GM: { countryName: "Gambia", mcc: "240", mnc: "07" },
+  GE: { countryName: "Georgia", mcc: "240", mnc: "07" },
+  DE: { countryName: "Germany", mcc: "240", mnc: "07" },
+  GR: { countryName: "Greece", mcc: "240", mnc: "07" },
+  GU: { countryName: "Guam", mcc: "240", mnc: "07" },
+  GG: { countryName: "Guernsey", mcc: "240", mnc: "07" },
+  GN: { countryName: "Guinea", mcc: "240", mnc: "07" },
+  GY: { countryName: "Guyana", mcc: "240", mnc: "07" },
+  HT: { countryName: "Haiti", mcc: "240", mnc: "07" },
+  HK: { countryName: "Hong Kong", mcc: "240", mnc: "07" },
+  HU: { countryName: "Hungary", mcc: "240", mnc: "07" },
+  IS: { countryName: "Iceland", mcc: "240", mnc: "07" },
+  IN: { countryName: "India", mcc: "240", mnc: "07" },
+  IR: { countryName: "Iran", mcc: "240", mnc: "07" },
+  IQ: { countryName: "Iraq", mcc: "240", mnc: "07" },
+  IE: { countryName: "Ireland", mcc: "240", mnc: "07" },
+  IM: { countryName: "Isle of Man", mcc: "240", mnc: "07" },
+  IL: { countryName: "Israel", mcc: "240", mnc: "07" },
+  IT: { countryName: "Italy", mcc: "240", mnc: "07" },
+  JO: { countryName: "Jordan", mcc: "240", mnc: "07" },
+  KZ: { countryName: "Kazakhstan", mcc: "240", mnc: "07" },
+  KG: { countryName: "Kyrgyzstan", mcc: "240", mnc: "07" },
+  LA: { countryName: "Laos", mcc: "240", mnc: "07" },
+  LV: { countryName: "Latvia", mcc: "240", mnc: "07" },
+  LY: { countryName: "Libya", mcc: "240", mnc: "07" },
+  LT: { countryName: "Lithuania", mcc: "240", mnc: "07" },
+  MO: { countryName: "Macau", mcc: "240", mnc: "07" },
+  MY: { countryName: "Malaysia", mcc: "240", mnc: "07" },
+  MV: { countryName: "Maldives", mcc: "240", mnc: "07" },
+  ML: { countryName: "Mali", mcc: "240", mnc: "07" },
+  MT: { countryName: "Malta", mcc: "240", mnc: "07" },
+  MC: { countryName: "Monaco", mcc: "240", mnc: "07" },
+  MZ: { countryName: "Mozambique", mcc: "240", mnc: "07" },
+  MM: { countryName: "Myanmar", mcc: "240", mnc: "07" },
+  NL: { countryName: "Netherlands", mcc: "240", mnc: "07" },
+  NZ: { countryName: "New Zealand", mcc: "240", mnc: "07" },
+  NE: { countryName: "Niger", mcc: "240", mnc: "07" },
+  PS: { countryName: "Palestine", mcc: "240", mnc: "07" },
+  PR: { countryName: "Puerto Rico", mcc: "240", mnc: "07" },
+  QA: { countryName: "Qatar", mcc: "240", mnc: "07" },
+  CG: { countryName: "Republic of the Congo", mcc: "240", mnc: "07" },
+  RE: { countryName: "Reunion", mcc: "240", mnc: "07" },
+  RU: { countryName: "Russia", mcc: "240", mnc: "07" },
+  SX: { countryName: "Saint Maarten", mcc: "240", mnc: "07" },
+  VC: { countryName: "Saint Vincent and the Grenadines", mcc: "240", mnc: "07" },
+  ST: { countryName: "Sao Tome and Principe", mcc: "240", mnc: "07" },
+  RS: { countryName: "Serbia", mcc: "240", mnc: "07" },
+  SG: { countryName: "Singapore", mcc: "240", mnc: "07" },
+  SI: { countryName: "Slovenia", mcc: "240", mnc: "07" },
+  ZA: { countryName: "South Africa", mcc: "240", mnc: "07" },
+  KR: { countryName: "South Korea", mcc: "240", mnc: "07" },
+  SS: { countryName: "South Sudan", mcc: "240", mnc: "07" },
+  SD: { countryName: "Sudan", mcc: "240", mnc: "07" },
+  SR: { countryName: "Suriname", mcc: "240", mnc: "07" },
+  TW: { countryName: "Taiwan", mcc: "240", mnc: "07" },
+  TH: { countryName: "Thailand", mcc: "240", mnc: "07" },
+  TG: { countryName: "Togo", mcc: "240", mnc: "07" },
+  TR: { countryName: "Turkey", mcc: "240", mnc: "07" },
+  UA: { countryName: "Ukraine", mcc: "240", mnc: "07" },
+  GB: { countryName: "United Kingdom", mcc: "240", mnc: "07" },
+  UZ: { countryName: "Uzbekistan", mcc: "240", mnc: "07" },
+  YE: { countryName: "Yemen", mcc: "240", mnc: "07" },
+},
+       
+        Green: {
+  // MCC 260 / MNC 01
+  US: { countryName: "United States", mcc: "260", mnc: "01" },
+
+  // MCC 260 / MNC 06
+  AT: { countryName: "Austria", mcc: "260", mnc: "06" },
+  BE: { countryName: "Belgium", mcc: "260", mnc: "06" },
+  BG: { countryName: "Bulgaria", mcc: "260", mnc: "06" },
+  CY: { countryName: "Cyprus", mcc: "260", mnc: "06" },
+  CZ: { countryName: "Czech Republic", mcc: "260", mnc: "06" },
+  DK: { countryName: "Denmark", mcc: "260", mnc: "06" },
+  EE: { countryName: "Estonia", mcc: "260", mnc: "06" },
+  FI: { countryName: "Finland", mcc: "260", mnc: "06" },
+  FR: { countryName: "France", mcc: "260", mnc: "06" },
+  DE: { countryName: "Germany", mcc: "260", mnc: "06" },
+  GR: { countryName: "Greece", mcc: "260", mnc: "06" },
+  HU: { countryName: "Hungary", mcc: "260", mnc: "06" },
+  IS: { countryName: "Iceland", mcc: "260", mnc: "06" },
+  IE: { countryName: "Ireland", mcc: "260", mnc: "06" },
+  IT: { countryName: "Italy", mcc: "260", mnc: "06" },
+  LV: { countryName: "Latvia", mcc: "260", mnc: "06" },
+  LI: { countryName: "Liechtenstein", mcc: "260", mnc: "06" },
+  LT: { countryName: "Lithuania", mcc: "260", mnc: "06" },
+  LU: { countryName: "Luxembourg", mcc: "260", mnc: "06" },
+  MT: { countryName: "Malta", mcc: "260", mnc: "06" },
+  NL: { countryName: "Netherlands", mcc: "260", mnc: "06" },
+  NO: { countryName: "Norway", mcc: "260", mnc: "06" },
+  PT: { countryName: "Portugal", mcc: "260", mnc: "06" },
+  SK: { countryName: "Slovakia", mcc: "260", mnc: "06" },
+  SI: { countryName: "Slovenia", mcc: "260", mnc: "06" },
+  ES: { countryName: "Spain", mcc: "260", mnc: "06" },
+  SE: { countryName: "Sweden", mcc: "260", mnc: "06" },
+  GB: { countryName: "United Kingdom", mcc: "260", mnc: "06" },
+
+  // MCC 310 / MNC 840
+  PL: { countryName: "Poland", mcc: "310", mnc: "840" },
+},
+        Red: {
+  // MCC 732 / MNC 123 — for all countries (except Colombia)
+  ALL: { countryName: "All countries", mcc: "732", mnc: "123" },
+
+  // Not supported
+  CO: { countryName: "Colombia", mcc: "Not Supported", mnc: "Not Supported" },
+},
+        Blue: {
+  // MCC 204 / MNC 04
+  AF: { countryName: "Afghanistan", mcc: "204", mnc: "04" },
+  AL: { countryName: "Albania", mcc: "204", mnc: "04" },
+  DZ: { countryName: "Algeria", mcc: "204", mnc: "04" },
+  AS: { countryName: "American Samoa", mcc: "204", mnc: "04" },
+  AD: { countryName: "Andorra", mcc: "204", mnc: "04" },
+  AI: { countryName: "Anguilla", mcc: "204", mnc: "04" },
+  AG: { countryName: "Antigua and Barbuda", mcc: "204", mnc: "04" },
+  AR: { countryName: "Argentina", mcc: "204", mnc: "04" },
+  AM: { countryName: "Armenia", mcc: "204", mnc: "04" },
+  AW: { countryName: "Aruba", mcc: "204", mnc: "04" },
+  AU: { countryName: "Australia", mcc: "204", mnc: "04" },
+  AT: { countryName: "Austria", mcc: "204", mnc: "04" },
+  AZ: { countryName: "Azerbaijan", mcc: "204", mnc: "04" },
+  BS: { countryName: "Bahamas", mcc: "204", mnc: "04" },
+  BH: { countryName: "Bahrain", mcc: "204", mnc: "04" },
+  BD: { countryName: "Bangladesh", mcc: "204", mnc: "04" },
+  BB: { countryName: "Barbados", mcc: "204", mnc: "04" },
+  BY: { countryName: "Belarus", mcc: "204", mnc: "04" },
+  BE: { countryName: "Belgium", mcc: "204", mnc: "04" },
+  BJ: { countryName: "Benin", mcc: "204", mnc: "04" },
+  BM: { countryName: "Bermuda", mcc: "204", mnc: "04" },
+  BO: { countryName: "Bolivia", mcc: "204", mnc: "04" },
+  BA: { countryName: "Bosnia and Herzegovina", mcc: "204", mnc: "04" },
+  BW: { countryName: "Botswana", mcc: "204", mnc: "04" },
+  BR: { countryName: "Brazil", mcc: "204", mnc: "04" },
+  VG: { countryName: "British Virgin Islands", mcc: "204", mnc: "04" },
+  BN: { countryName: "Brunei Darussalam", mcc: "204", mnc: "04" },
+  BG: { countryName: "Bulgaria", mcc: "204", mnc: "04" },
+  BF: { countryName: "Burkina Faso", mcc: "204", mnc: "04" },
+  KH: { countryName: "Cambodia", mcc: "204", mnc: "04" },
+  CM: { countryName: "Cameroon", mcc: "204", mnc: "04" },
+  CV: { countryName: "Cape Verde", mcc: "204", mnc: "04" },
+  CA: { countryName: "Canada", mcc: "204", mnc: "04" },
+  KY: { countryName: "Cayman Islands", mcc: "204", mnc: "04" },
+  CF: { countryName: "Central African Republic", mcc: "204", mnc: "04" },
+  TD: { countryName: "Chad", mcc: "204", mnc: "04" },
+  CL: { countryName: "Chile", mcc: "204", mnc: "04" },
+  CN: { countryName: "China", mcc: "204", mnc: "04" },
+  CO: { countryName: "Colombia", mcc: "204", mnc: "04" },
+  CG: { countryName: "Congo", mcc: "204", mnc: "04" }, // (interpreted as Republic of the Congo)
+  CR: { countryName: "Costa Rica", mcc: "204", mnc: "04" },
+  CI: { countryName: "Cote de Ivoire", mcc: "204", mnc: "04" },
+  HR: { countryName: "Croatia", mcc: "204", mnc: "04" },
+  CY: { countryName: "Cyprus", mcc: "204", mnc: "04" },
+  CZ: { countryName: "Czech Republic", mcc: "204", mnc: "04" },
+  DK: { countryName: "Denmark", mcc: "204", mnc: "04" },
+  DM: { countryName: "Dominica", mcc: "204", mnc: "04" },
+  DO: { countryName: "Dominican Republic", mcc: "204", mnc: "04" },
+  TL: { countryName: "East Timor", mcc: "204", mnc: "04" },
+  EC: { countryName: "Ecuador", mcc: "204", mnc: "04" },
+  EG: { countryName: "Egypt", mcc: "204", mnc: "04" },
+  SV: { countryName: "El Salvador", mcc: "204", mnc: "04" },
+  GQ: { countryName: "Equatorial Guinea", mcc: "204", mnc: "04" },
+  EE: { countryName: "Estonia", mcc: "204", mnc: "04" },
+  FO: { countryName: "Faroe Islands", mcc: "204", mnc: "04" },
+  FJ: { countryName: "Fiji", mcc: "204", mnc: "04" },
+  FI: { countryName: "Finland", mcc: "204", mnc: "04" },
+  FR: { countryName: "France", mcc: "204", mnc: "04" },
+  GF: { countryName: "FRENCH GUIANA", mcc: "204", mnc: "04" },
+  PF: { countryName: "French Polynesia", mcc: "204", mnc: "04" },
+  GA: { countryName: "Gabon", mcc: "204", mnc: "04" },
+  GM: { countryName: "Gambia", mcc: "204", mnc: "04" },
+  GE: { countryName: "Georgia", mcc: "204", mnc: "04" },
+  DE: { countryName: "Germany", mcc: "204", mnc: "04" },
+  GH: { countryName: "Ghana", mcc: "204", mnc: "04" },
+  GI: { countryName: "Gibraltar", mcc: "204", mnc: "04" },
+  GR: { countryName: "Greece", mcc: "204", mnc: "04" },
+  GD: { countryName: "Grenada", mcc: "204", mnc: "04" },
+  GP: { countryName: "Guadeloupe", mcc: "204", mnc: "04" },
+  GU: { countryName: "Guam", mcc: "204", mnc: "04" },
+  GT: { countryName: "Guatemala", mcc: "204", mnc: "04" },
+  GN: { countryName: "Guinea", mcc: "204", mnc: "04" },
+  GW: { countryName: "Guinea-Bissau", mcc: "204", mnc: "04" },
+  GY: { countryName: "Guyana", mcc: "204", mnc: "04" },
+  HT: { countryName: "Haiti", mcc: "204", mnc: "04" },
+  HN: { countryName: "Honduras", mcc: "204", mnc: "04" },
+  HK: { countryName: "Hong Kong", mcc: "204", mnc: "04" },
+  HU: { countryName: "Hungary", mcc: "204", mnc: "04" },
+  IS: { countryName: "Iceland", mcc: "204", mnc: "04" },
+  IN: { countryName: "India", mcc: "204", mnc: "04" },
+  ID: { countryName: "Indonesia", mcc: "204", mnc: "04" },
+  XW: { countryName: "International Waters", mcc: "204", mnc: "04" }, // non-standard ISO code
+  IR: { countryName: "Iran", mcc: "204", mnc: "04" },
+  IQ: { countryName: "Iraq", mcc: "204", mnc: "04" },
+  IE: { countryName: "Ireland", mcc: "204", mnc: "04" },
+  IM: { countryName: "Isle of Man", mcc: "204", mnc: "04" },
+  IL: { countryName: "Israel", mcc: "204", mnc: "04" },
+  IT: { countryName: "Italy", mcc: "204", mnc: "04" },
+  JM: { countryName: "Jamaica", mcc: "204", mnc: "04" },
+  JP: { countryName: "Japan", mcc: "204", mnc: "04" },
+  JE: { countryName: "Jersey", mcc: "204", mnc: "04" },
+  JO: { countryName: "Jordan", mcc: "204", mnc: "04" },
+  KZ: { countryName: "Kazakstan", mcc: "204", mnc: "04" },
+  KE: { countryName: "Kenya", mcc: "204", mnc: "04" },
+  XK: { countryName: "Kosovo", mcc: "204", mnc: "04" },
+  KW: { countryName: "Kuwait", mcc: "204", mnc: "04" },
+  KG: { countryName: "Kyrgyzstan", mcc: "204", mnc: "04" },
+  LA: { countryName: "Lao People Democratic", mcc: "204", mnc: "04" },
+  LV: { countryName: "Latvia", mcc: "204", mnc: "04" },
+  LB: { countryName: "Lebanon", mcc: "204", mnc: "04" },
+  LS: { countryName: "Lesotho", mcc: "204", mnc: "04" },
+  LR: { countryName: "Liberia", mcc: "204", mnc: "04" },
+  LY: { countryName: "Libya", mcc: "204", mnc: "04" },
+  LI: { countryName: "Liechtenstein", mcc: "204", mnc: "04" },
+  LT: { countryName: "Lithuania", mcc: "204", mnc: "04" },
+  LU: { countryName: "Luxembourg", mcc: "204", mnc: "04" },
+  MO: { countryName: "Macao", mcc: "204", mnc: "04" },
+  MK: { countryName: "Macedonia", mcc: "204", mnc: "04" },
+  MG: { countryName: "Madagascar", mcc: "204", mnc: "04" },
+  MW: { countryName: "Malawi", mcc: "204", mnc: "04" },
+  MY: { countryName: "Malaysia", mcc: "204", mnc: "04" },
+  ML: { countryName: "Mali", mcc: "204", mnc: "04" },
+  MT: { countryName: "Malta", mcc: "204", mnc: "04" },
+  MU: { countryName: "Mauritius", mcc: "204", mnc: "04" },
+  MX: { countryName: "Mexico", mcc: "204", mnc: "04" },
+  MD: { countryName: "Moldova", mcc: "204", mnc: "04" },
+  MC: { countryName: "Monaco", mcc: "204", mnc: "04" },
+  MN: { countryName: "Mongolia", mcc: "204", mnc: "04" },
+  ME: { countryName: "Montenegro", mcc: "204", mnc: "04" },
+  MS: { countryName: "Montserrat", mcc: "204", mnc: "04" },
+  MA: { countryName: "Morocco", mcc: "204", mnc: "04" },
+  MZ: { countryName: "Mozambique", mcc: "204", mnc: "04" },
+  MM: { countryName: "Myanmar", mcc: "204", mnc: "04" },
+  NP: { countryName: "Nepal", mcc: "204", mnc: "04" },
+  NL: { countryName: "Netherlands", mcc: "204", mnc: "04" },
+  AN: { countryName: "Netherlands Antilles", mcc: "204", mnc: "04" }, // obsolete/reserved
+  NZ: { countryName: "New Zealand", mcc: "204", mnc: "04" },
+  NI: { countryName: "Nicaragua", mcc: "204", mnc: "04" },
+  NE: { countryName: "Niger", mcc: "204", mnc: "04" },
+  NG: { countryName: "Nigeria", mcc: "204", mnc: "04" },
+  NO: { countryName: "Norway", mcc: "204", mnc: "04" },
+  OM: { countryName: "Oman", mcc: "204", mnc: "04" },
+  PK: { countryName: "Pakistan", mcc: "204", mnc: "04" },
+  PS: { countryName: "Palestine", mcc: "204", mnc: "04" },
+  PA: { countryName: "Panama", mcc: "204", mnc: "04" },
+  PG: { countryName: "Papua New Guinea", mcc: "204", mnc: "04" },
+  PY: { countryName: "Paraguay", mcc: "204", mnc: "04" },
+  PE: { countryName: "Peru", mcc: "204", mnc: "04" },
+  PH: { countryName: "Philippines", mcc: "204", mnc: "04" },
+  PL: { countryName: "Poland", mcc: "204", mnc: "04" },
+  PT: { countryName: "Portugal", mcc: "204", mnc: "04" },
+  PR: { countryName: "Puerto Rico", mcc: "204", mnc: "04" },
+  QA: { countryName: "Qatar", mcc: "204", mnc: "04" },
+  KR: { countryName: "Republic of Korea", mcc: "204", mnc: "04" },
+  RE: { countryName: "Reunion", mcc: "204", mnc: "04" },
+  RO: { countryName: "Romania", mcc: "204", mnc: "04" },
+  RU: { countryName: "Russian Federation", mcc: "204", mnc: "04" },
+  RW: { countryName: "Rwanda", mcc: "204", mnc: "04" },
+  LC: { countryName: "Saint Lucia", mcc: "204", mnc: "04" },
+  VC: { countryName: "Saint Vincent", mcc: "204", mnc: "04" },
+  WS: { countryName: "Samoa", mcc: "204", mnc: "04" },
+  SA: { countryName: "Saudi Arabia", mcc: "204", mnc: "04" },
+  SN: { countryName: "Senegal", mcc: "204", mnc: "04" },
+  RS: { countryName: "Serbia", mcc: "204", mnc: "04" },
+  SC: { countryName: "Seychelles", mcc: "204", mnc: "04" },
+  SL: { countryName: "Sierra Leone", mcc: "204", mnc: "04" },
+  SG: { countryName: "Singapore", mcc: "204", mnc: "04" },
+  SK: { countryName: "Slovakia", mcc: "204", mnc: "04" },
+  SI: { countryName: "Slovenia", mcc: "204", mnc: "04" },
+  SB: { countryName: "Solomon Islands", mcc: "204", mnc: "04" },
+  ZA: { countryName: "South Africa", mcc: "204", mnc: "04" },
+  SS: { countryName: "South Sudan", mcc: "204", mnc: "04" },
+  ES: { countryName: "Spain", mcc: "204", mnc: "04" },
+  LK: { countryName: "Sri Lanka", mcc: "204", mnc: "04" },
+  KN: { countryName: "St. Kitts", mcc: "204", mnc: "04" },
+  SR: { countryName: "Suriname", mcc: "204", mnc: "04" },
+  SZ: { countryName: "Swaziland", mcc: "204", mnc: "04" }, // Eswatini
+  SE: { countryName: "Sweden", mcc: "204", mnc: "04" },
+  CH: { countryName: "Switzerland", mcc: "204", mnc: "04" },
+  TW: { countryName: "Taiwan", mcc: "204", mnc: "04" },
+  TJ: { countryName: "Tajikistan", mcc: "204", mnc: "04" },
+  TZ: { countryName: "Tanzania", mcc: "204", mnc: "04" },
+  TH: { countryName: "Thailand", mcc: "204", mnc: "04" },
+  TG: { countryName: "Togo", mcc: "204", mnc: "04" },
+  TO: { countryName: "Tonga", mcc: "204", mnc: "04" },
+  TT: { countryName: "Trinidad and Tobago", mcc: "204", mnc: "04" },
+  TN: { countryName: "Tunisia", mcc: "204", mnc: "04" },
+  TR: { countryName: "Turkey", mcc: "204", mnc: "04" },
+  TC: { countryName: "Turks and Caicos Islands", mcc: "204", mnc: "04" },
+  UG: { countryName: "Uganda", mcc: "204", mnc: "04" },
+  UA: { countryName: "Ukraine", mcc: "204", mnc: "04" },
+  AE: { countryName: "United Arab Emirates", mcc: "204", mnc: "04" },
+  GB: { countryName: "United Kingdom", mcc: "204", mnc: "04" },
+  US: { countryName: "United States", mcc: "204", mnc: "04" },
+  UY: { countryName: "Uruguay", mcc: "204", mnc: "04" },
+  UZ: { countryName: "Uzbekistan", mcc: "204", mnc: "04" },
+  VU: { countryName: "Vanuatu", mcc: "204", mnc: "04" },
+  VE: { countryName: "Venezuela", mcc: "204", mnc: "04" },
+  VN: { countryName: "Vietnam", mcc: "204", mnc: "04" },
+  YE: { countryName: "Yemen", mcc: "204", mnc: "04" },
+  ZM: { countryName: "Zambia", mcc: "204", mnc: "04" },
+  ZW: { countryName: "Zimbabwe", mcc: "204", mnc: "04" },
+},
+        Yellow: {
+  // MCC 234 / MNC 58
+  AL: { countryName: "Albania", mcc: "234", mnc: "58" },
+  AU: { countryName: "Australia", mcc: "234", mnc: "58" },
+  AZ: { countryName: "Azerbaijan", mcc: "234", mnc: "58" },
+  BY: { countryName: "Belarus", mcc: "234", mnc: "58" },
+  BR: { countryName: "Brazil", mcc: "234", mnc: "58" },
+  CA: { countryName: "Canada", mcc: "234", mnc: "58" },
+  IL: { countryName: "Israel", mcc: "234", mnc: "58" },
+  JP: { countryName: "Japan", mcc: "234", mnc: "58" },
+  KW: { countryName: "Kuwait", mcc: "234", mnc: "58" },
+  MO: { countryName: "Macao", mcc: "234", mnc: "58" },
+  MY: { countryName: "Malaysia", mcc: "234", mnc: "58" },      // input: "Malasya"
+  NP: { countryName: "Nepal", mcc: "234", mnc: "58" },
+  PH: { countryName: "Philippines", mcc: "234", mnc: "58" },   // input: "Phillipines"
+  PR: { countryName: "Puerto Rico", mcc: "234", mnc: "58" },
+  SG: { countryName: "Singapore", mcc: "234", mnc: "58" },
+  KR: { countryName: "South Korea", mcc: "234", mnc: "58" },
+  LK: { countryName: "Sri Lanka", mcc: "234", mnc: "58" },
+  TH: { countryName: "Thailand", mcc: "234", mnc: "58" },
+  TN: { countryName: "Tunisia", mcc: "234", mnc: "58" },
+  UA: { countryName: "Ukraine", mcc: "234", mnc: "58" },
+  AE: { countryName: "United Arab Emirates", mcc: "234", mnc: "58" },
+  US: { countryName: "United States", mcc: "234", mnc: "58" },
+  VN: { countryName: "Vietnam", mcc: "234", mnc: "58" },
+},
+        Cyan: {
+  // MCC 234 / MNC 58
+  AL: { countryName: "Albania", mcc: "234", mnc: "58" },
+  AU: { countryName: "Australia", mcc: "234", mnc: "58" },
+  AZ: { countryName: "Azerbaijan", mcc: "234", mnc: "58" },
+  BY: { countryName: "Belarus", mcc: "234", mnc: "58" },
+  BR: { countryName: "Brazil", mcc: "234", mnc: "58" },
+  CA: { countryName: "Canada", mcc: "234", mnc: "58" },
+  IL: { countryName: "Israel", mcc: "234", mnc: "58" },
+  JP: { countryName: "Japan", mcc: "234", mnc: "58" },
+  KW: { countryName: "Kuwait", mcc: "234", mnc: "58" },
+  MO: { countryName: "Macao", mcc: "234", mnc: "58" },
+  MY: { countryName: "Malaysia", mcc: "234", mnc: "58" },      // input: "Malasya"
+  NP: { countryName: "Nepal", mcc: "234", mnc: "58" },
+  PH: { countryName: "Philippines", mcc: "234", mnc: "58" },   // input: "Phillipines"
+  PR: { countryName: "Puerto Rico", mcc: "234", mnc: "58" },
+  SG: { countryName: "Singapore", mcc: "234", mnc: "58" },
+  KR: { countryName: "South Korea", mcc: "234", mnc: "58" },
+  LK: { countryName: "Sri Lanka", mcc: "234", mnc: "58" },
+  TH: { countryName: "Thailand", mcc: "234", mnc: "58" },
+  TN: { countryName: "Tunisia", mcc: "234", mnc: "58" },
+  UA: { countryName: "Ukraine", mcc: "234", mnc: "58" },
+  AE: { countryName: "United Arab Emirates", mcc: "234", mnc: "58" },
+  US: { countryName: "United States", mcc: "234", mnc: "58" },
+  VN: { countryName: "Vietnam", mcc: "234", mnc: "58" },
+}
+      };
+
+      const profileEl = document.getElementById("profile");
+      const countryEl = document.getElementById("country");
+      const resultEl = document.getElementById("result");
+
+      function fillProfiles() {
+        profileEl.innerHTML = Object.keys(data)
+          .sort()
+          .map(p => `<option value="${p}">${p}</option>`)
+          .join("");
+      }
+
+      function fillCountries(profile) {
+        const countries = Object.entries(data[profile] || {})
+          .sort((a,b) => (a[1].countryName || a[0]).localeCompare(b[1].countryName || b[0]));
+
+        countryEl.innerHTML = countries
+          .map(([code, obj]) => `<option value="${code}">${obj.countryName} (${code})</option>`)
+          .join("");
+      }
+
+      function render() {
+        const profile = profileEl.value;
+        const country = countryEl.value;
+        const entry = data?.[profile]?.[country];
+
+        if (!entry) {
+          resultEl.innerHTML = '<div class="result-placeholder">No MCC/MNC mapping found for this selection.</div>';
+          return;
+        }
+
+        const isUnsupported = entry.mcc === "Not Supported";
+        const mccDisplay = isUnsupported ? '<span class="not-supported">Not Supported</span>' : entry.mcc;
+        const mncDisplay = isUnsupported ? '<span class="not-supported">Not Supported</span>' : entry.mnc;
+
+        resultEl.innerHTML = `
+          <div class="kv">
+            <div class="k">SIM Profile</div>
+            <div class="v"><span class="badge"><span class="dot ${profile}"></span>${profile}</span></div>
+            <div class="k">Country</div>
+            <div class="v">${entry.countryName} (${country})</div>
+            <div class="k">MCC</div>
+            <div class="v">${mccDisplay}</div>
+            <div class="k">MNC</div>
+            <div class="v">${mncDisplay}</div>
+          </div>
+        `;
+      }
+
+      // init
+      fillProfiles();
+      fillCountries(profileEl.value);
+      render();
+
+      profileEl.addEventListener("change", () => {
+        fillCountries(profileEl.value);
+        render();
+      });
+      countryEl.addEventListener("change", render);
+    </script>
+  </body>
+</html>
